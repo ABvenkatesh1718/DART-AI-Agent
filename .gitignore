@@ -165,6 +165,7 @@ conda-meta/
 # Spyder project settings
 .spyderproject
 .spyproject
+config.ini
 
 # Rope project settings
 .ropeproject
