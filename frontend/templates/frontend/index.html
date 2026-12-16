@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DART — Jira Test Case Agent</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 44px 20px 80px;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 2.1rem;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0 auto;
+      max-width: 620px;
+      color: var(--muted);
+    }
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      max-width: 560px;
+      margin: 0 auto 24px;
+    }
+    input[type="text"], textarea {
+      width: 100%;
+      background: #060b16;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.96rem;
+      font-family: inherit;
+    }
+    input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: #041322;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 18px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: var(--accent-dark); color: #fff; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover:not(:disabled) { border-color: var(--accent); background: #263244; }
+    @keyframes dartSpin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(186, 230, 253, 0.3);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: dartSpin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 0.92rem;
+      border: 1px solid transparent;
+    }
+    .status.hidden { display: none; }
+    .status.info { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35); color: #bae6fd; }
+    .status.ok { background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.35); color: #bbf7d0; }
+    .status.err { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: #fecaca; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 22px;
+    }
+    .hidden { display: none; }
+    .eyebrow {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .ticket-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .ticket-desc {
+      background: #060b16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      white-space: pre-wrap;
+      color: #e2e8f0;
+      font-size: 0.94rem;
+      margin-bottom: 18px;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 14px;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-wrap { overflow-x: auto; margin: 14px 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    tr:nth-child(even) td { background: rgba(255, 255, 255, 0.02); }
+    pre.raw-md {
+      background: #060b16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      white-space: pre-wrap;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      overflow-x: auto;
+    }
+    .md-prose h1, .md-prose h2, .md-prose h3 { color: #f8fafc; margin-top: 18px; margin-bottom: 8px; }
+    .md-prose ul { padding-left: 20px; }
+    .md-prose li { margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="badge">DART AI AGENT</div>
+      <h1>Jira Test Case Designer &amp; Reviewer</h1>
+      <p>Fetch a Jira ticket, optionally steer the test focus, generate a reviewed test plan, and push directly back to Jira.</p>
+    </header>
+
+    <form id="fetchForm" class="search-bar">
+      <input id="ticketInput" type="text" placeholder="Enter Jira Ticket ID (e.g., SE-12)" autocomplete="off" />
+      <button id="fetchBtn" type="submit">Fetch Jira Details</button>
+    </form>
+
+    <div id="statusBox" class="status hidden" aria-live="polite">
+      <span id="statusSpinner" class="spinner hidden"></span>
+      <span id="statusText"></span>
+    </div>
+
+<section id="ticketCard" class="card hidden">
+      <div class="eyebrow">Jira Ticket Details</div>
+
+      <div style="margin-bottom: 14px;">
+        <div class="eyebrow">Ticket ID</div>
+        <div id="ticketIdLabel" style="font-weight: 700; color: var(--accent); font-size: 1.05rem;"></div>
+      </div>
+
+      <div style="margin-bottom: 14px;">
+        <div class="eyebrow">Title</div>
+        <div id="ticketTitle" class="ticket-title" style="margin-bottom: 0;"></div>
+      </div>
+
+      <div style="margin-bottom: 18px;">
+        <div class="eyebrow">Description</div>
+        <div id="ticketDesc" class="ticket-desc" style="margin-bottom: 0;"></div>
+      </div>
+
+      <div class="eyebrow">Additional Prompt / Focus (Optional — leave blank to skip)</div>
+      <textarea id="extraPrompt" placeholder="e.g., Focus more on security details, rate limits, and negative edge cases..."></textarea>
+
+      <div class="actions">
+        <button id="generateBtn" type="button">Generate Test Cases</button>
+      </div>
+    </section>
+
+    <section id="resultCard" class="card hidden">
+      <div class="toolbar">
+        <div>
+          <div class="eyebrow" style="margin:0;">Generated Test Plan</div>
+          <strong id="resultHeader"></strong>
+        </div>
+        <div class="actions" style="margin:0;">
+          <button id="commentBtn" type="button">Post as Table Comment</button>
+          <button id="attachBtn" type="button" class="secondary">Attach README to Jira</button>
+          <button id="toggleRawBtn" type="button" class="secondary">Raw Markdown</button>
+        </div>
+      </div>
+
+      <div id="renderedView" class="md-prose"></div>
+      <pre id="rawView" class="raw-md hidden"></pre>
+    </section>
+  </div>
+
+  <script>
+    let currentTicket = null;
+    let currentReadme = "";
+    let showRaw = false;
+    let timerInterval = null;
+
+    const statusBox = document.getElementById("statusBox");
+    const statusSpinner = document.getElementById("statusSpinner");
+    const statusText = document.getElementById("statusText");
+    const ticketCard = document.getElementById("ticketCard");
+    const resultCard = document.getElementById("resultCard");
+    const renderedView = document.getElementById("renderedView");
+    const rawView = document.getElementById("rawView");
+
+    function stopStatusTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function setStatus(msg, type = "info", loading = false) {
+      stopStatusTimer();
+      statusText.textContent = msg;
+      statusBox.className = `status ${type}`;
+      statusSpinner.classList.toggle("hidden", !loading);
+      statusBox.classList.remove("hidden");
+    }
+
+    function startLoadingStatus(baseMsg, type = "info", showRetryNote = false) {
+      stopStatusTimer();
+      const startedAt = Date.now();
+      const update = () => {
+        const sec = Math.floor((Date.now() - startedAt) / 1000);
+        statusText.textContent = showRetryNote
+          ? `${baseMsg} (${sec}s — model retry/fallback may add extra time)`
+          : `${baseMsg} (${sec}s)`;
+      };
+      statusBox.className = `status ${type}`;
+      statusSpinner.classList.remove("hidden");
+      statusBox.classList.remove("hidden");
+      update();
+      timerInterval = setInterval(update, 1000);
+    }
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+      return match ? decodeURIComponent(match[2]) : "";
+    }
+
+    async function apiPost(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": getCookie("csrftoken"),
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || JSON.stringify(data));
+      }
+      return data;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function extractTablePayload(markdown, ticketId) {
+      const tableLines = markdown
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith("|"));
+
+      if (tableLines.length < 3) {
+        return {
+          title: `${ticketId} - DART Test Plan`,
+          Summary: "Generated test plan posted from DART.",
+        };
+      }
+
+      const headers = tableLines[0].replace(/^\||\|$/g, "").split("|").map((h) => h.trim());
+      const rows = [];
+      for (let i = 2; i < tableLines.length; i++) {
+        const cells = tableLines[i].replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h || `Col_${idx + 1}`] = cells[idx] || "";
+        });
+        rows.push(obj);
+      }
+
+      return {
+        title: `DART Test Cases (${ticketId})`,
+        test_cases: rows,
+      };
+    }
+    function formatDescription(rawDesc) {
+      if (!rawDesc || !rawDesc.trim()) {
+        return "<span style=\"color: var(--muted);\">(No description provided)</span>";
+      }
+      const lines = rawDesc.split("\n");
+      let html = "";
+      let inOrdered = false;
+      let inBullet = false;
+
+      const closeLists = () => {
+        if (inOrdered) { html += "</ol>"; inOrdered = false; }
+        if (inBullet) { html += "</ul>"; inBullet = false; }
+      };
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          closeLists();
+          continue;
+        }
+        // Jira wiki ordered list "# item" or "1. item"
+        const orderedMatch = line.match(/^(?:#|\d+\.)\s+(.*)$/);
+        if (orderedMatch) {
+          if (inBullet) { html += "</ul>"; inBullet = false; }
+          if (!inOrdered) { html += "<ol style=\"margin: 6px 0; padding-left: 22px;\">"; inOrdered = true; }
+          html += `<li style="margin-bottom: 4px;">${escapeHtml(orderedMatch[1])}</li>`;
+          continue;
+        }
+        // Bullet list "- item" or "* item"
+        const bulletMatch = line.match(/^(?:-|\*)\s+(.*)$/);
+        if (bulletMatch) {
+          if (inOrdered) { html += "</ol>"; inOrdered = false; }
+          if (!inBullet) { html += "<ul style=\"margin: 6px 0; padding-left: 22px;\">"; inBullet = true; }
+          html += `<li style="margin-bottom: 4px;">${escapeHtml(bulletMatch[1])}</li>`;
+          continue;
+        }
+
+        closeLists();
+        html += `<p style="margin: 0 0 8px;">${escapeHtml(line)}</p>`;
+      }
+      closeLists();
+      return html;
+    }
+
+    function renderMarkdownToHtml(md) {
+      const lines = md.split("\n");
+      let html = "";
+      let inList = false;
+      let tableBuffer = [];
+
+      function flushList() {
+        if (inList) {
+          html += "</ul>";
+          inList = false;
+        }
+      }
+
+      function flushTable() {
+        if (tableBuffer.length < 2) {
+          tableBuffer.forEach((l) => { html += `<p>${escapeHtml(l)}</p>`; });
+          tableBuffer = [];
+          return;
+        }
+        const headers = tableBuffer[0].replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+        html += '<div class="table-wrap"><table><thead><tr>';
+        headers.forEach((h) => { html += `<th>${escapeHtml(h)}</th>`; });
+        html += "</tr></thead><tbody>";
+        for (let r = 2; r < tableBuffer.length; r++) {
+          const cells = tableBuffer[r].replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+          html += "<tr>";
+          headers.forEach((_, idx) => {
+            html += `<td>${escapeHtml(cells[idx] || "")}</td>`;
+          });
+          html += "</tr>";
+        }
+        html += "</tbody></table></div>";
+        tableBuffer = [];
+      }
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (line.startsWith("|")) {
+          flushList();
+          tableBuffer.push(line);
+          continue;
+        }
+        if (tableBuffer.length) flushTable();
+
+        if (!line) {
+          flushList();
+          continue;
+        }
+        if (line.startsWith("### ")) {
+          flushList();
+          html += `<h3>${escapeHtml(line.slice(4))}</h3>`;
+        } else if (line.startsWith("## ")) {
+          flushList();
+          html += `<h2>${escapeHtml(line.slice(3))}</h2>`;
+        } else if (line.startsWith("# ")) {
+          flushList();
+          html += `<h1>${escapeHtml(line.slice(2))}</h1>`;
+        } else if (line.startsWith("- ")) {
+          if (!inList) {
+            html += "<ul>";
+            inList = true;
+          }
+          const formatted = escapeHtml(line.slice(2)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+          html += `<li>${formatted}</li>`;
+        } else {
+          flushList();
+          const formatted = escapeHtml(line).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+          html += `<p>${formatted}</p>`;
+        }
+      }
+      flushList();
+      if (tableBuffer.length) flushTable();
+      return html;
+    }
+
+    document.getElementById("fetchForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ticketId = document.getElementById("ticketInput").value.trim();
+      if (!ticketId) {
+        setStatus("Enter a Jira ticket ID first.", "err", false);
+        return;
+      }
+
+      const btn = document.getElementById("fetchBtn");
+      btn.disabled = true;
+      try {
+        startLoadingStatus(`Fetching Jira details for ${ticketId.toUpperCase()}`, "info", false);
+        const data = await apiPost("/api/jira/ticket/", { ticket_id: ticketId });
+        currentTicket = data;
+        currentReadme = "";
+        resultCard.classList.add("hidden");
+
+        document.getElementById("ticketIdLabel").textContent = data.id;
+        document.getElementById("ticketTitle").textContent = data.title || "(Untitled)";
+        document.getElementById("ticketDesc").innerHTML = formatDescription(data.description);
+        ticketCard.classList.remove("hidden");
+        setStatus(`Fetched ${data.id}. Confirm details or add optional focus, then generate test cases.`, "ok", false);
+      } catch (err) {
+        setStatus(err.message, "err", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("generateBtn").addEventListener("click", async () => {
+      if (!currentTicket) return;
+      const btn = document.getElementById("generateBtn");
+      const extraInstructions = document.getElementById("extraPrompt").value.trim();
+      btn.disabled = true;
+      try {
+        startLoadingStatus(`Generating reviewed test cases for ${currentTicket.id}`, "info", true);
+        const payload = {
+          id: currentTicket.id,
+          title: currentTicket.title,
+          description: currentTicket.description,
+        };
+        if (extraInstructions) {
+          payload.extra_instructions = extraInstructions;
+        }
+        const data = await apiPost("/api/agent/generate/", payload);
+        currentReadme = data.readme || "";
+
+        document.getElementById("resultHeader").textContent = `${currentTicket.id} — ${currentTicket.title}`;
+        renderedView.innerHTML = renderMarkdownToHtml(currentReadme);
+        rawView.textContent = currentReadme;
+        resultCard.classList.remove("hidden");
+        setStatus("Test cases generated. Post as a table comment or attach the README file to Jira.", "ok", false);
+      } catch (err) {
+        setStatus(err.message, "err", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("toggleRawBtn").addEventListener("click", () => {
+      showRaw = !showRaw;
+      rawView.classList.toggle("hidden", !showRaw);
+      renderedView.classList.toggle("hidden", showRaw);
+      document.getElementById("toggleRawBtn").textContent = showRaw ? "Rendered View" : "Raw Markdown";
+    });
+
+    document.getElementById("commentBtn").addEventListener("click", async () => {
+      if (!currentTicket || !currentReadme) return;
+      const btn = document.getElementById("commentBtn");
+      btn.disabled = true;
+      try {
+        startLoadingStatus(`Posting table comment to ${currentTicket.id}`, "info", false);
+        const commentData = extractTablePayload(currentReadme, currentTicket.id);
+        const res = await apiPost("/api/jira/comment/", {
+          ticket_id: currentTicket.id,
+          comment_data: commentData,
+        });
+        setStatus(`Posted table comment to ${res.ticket_id} (Comment ID: ${res.comment_id}).`, "ok", false);
+      } catch (err) {
+        setStatus(err.message, "err", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("attachBtn").addEventListener("click", async () => {
+      if (!currentTicket || !currentReadme) return;
+      const btn = document.getElementById("attachBtn");
+      btn.disabled = true;
+      try {
+        startLoadingStatus(`Attaching README test plan to ${currentTicket.id}`, "info", false);
+        const res = await apiPost("/api/jira/attach/", {
+          ticket_id: currentTicket.id,
+          markdown: currentReadme,
+        });
+        setStatus(`Attached '${res.filename}' to ${res.ticket_id} and cleaned up temporary file.`, "ok", false);
+      } catch (err) {
+        setStatus(err.message, "err", false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
